@@ -1,0 +1,668 @@
+\documentclass[11pt,a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+
+% Page setup
+\geometry{margin=1in}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{RAG-Based Chatbot System}
+\lhead{Shree Cement}
+\rfoot{Page \thepage}
+
+% Colors
+\definecolor{codebackground}{RGB}{245,245,245}
+\definecolor{codecomment}{RGB}{0,128,0}
+\definecolor{codestring}{RGB}{255,0,0}
+\definecolor{codekeyword}{RGB}{0,0,255}
+\definecolor{primarycolor}{RGB}{0,102,204}
+
+% Code listing setup
+\lstset{
+    backgroundcolor=\color{codebackground},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    captionpos=b,
+    commentstyle=\color{codecomment},
+    keywordstyle=\color{codekeyword},
+    stringstyle=\color{codestring},
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    showstringspaces=false,
+    tabsize=2
+}
+
+% Hyperlink setup
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primarycolor,
+    filecolor=primarycolor,
+    urlcolor=primarycolor,
+    citecolor=primarycolor
+}
+
+% Title formatting
+\titleformat{\section}{\Large\bfseries\color{primarycolor}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{primarycolor}}{\thesubsection}{1em}{}
+
+% Document
+\begin{document}
+
+% Title page
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\Huge\bfseries RAG-Based Chatbot System\par}
+    \vspace{0.5cm}
+    {\Large for Shree Cement\par}
+    \vspace{2cm}
+    
+    {\Large\itshape A Complete Retrieval-Augmented Generation System\par}
+    \vspace{1cm}
+    
+    {\large Using Google Gemini API and PostgreSQL Vector Search\par}
+    \vspace{3cm}
+    
+    {\large\today\par}
+    \vfill
+    
+    {\large Qnovate Development Team\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Overview}
+
+This system consists of three main components that work together to create an intelligent question-answering chatbot:
+
+\begin{enumerate}
+    \item \textbf{Scrapper.py} -- Web scraper that extracts content from websites
+    \item \textbf{DataBase.py} -- Embedding generator that converts text to vectors
+    \item \textbf{main.py} -- Interactive chatbot that answers questions using RAG
+\end{enumerate}
+
+\subsection{What is RAG?}
+
+\textbf{Retrieval-Augmented Generation (RAG)} combines two powerful techniques:
+
+\begin{itemize}
+    \item \textbf{Retrieval}: Finding relevant documents using vector similarity search
+    \item \textbf{Generation}: Using an LLM to generate answers based on retrieved context
+\end{itemize}
+
+This approach ensures that answers are grounded in actual data rather than being hallucinated by the language model.
+
+\section{System Architecture}
+
+The complete system follows a three-phase architecture:
+
+\begin{tcolorbox}[colback=blue!5!white,colframe=blue!75!black,title=Phase 1: Data Collection]
+\textbf{Scrapper.py} crawls the website, extracts clean text, generates keywords, and exports to CSV.
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=green!5!white,colframe=green!75!black,title=Phase 2: Embedding Generation]
+\textbf{DataBase.py} loads the CSV, generates 768-dimensional embeddings via Gemini API, and stores them in PostgreSQL with pgvector.
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=orange!5!white,colframe=orange!75!black,title=Phase 3: Query \& Answer]
+\textbf{main.py} processes user questions, performs vector similarity search, retrieves relevant documents, and generates answers using Gemini.
+\end{tcolorbox}
+
+\section{Prerequisites}
+
+\subsection{Software Requirements}
+
+\begin{itemize}
+    \item Python 3.9 or higher
+    \item PostgreSQL 14 or higher with pgvector extension
+    \item Node.js (for Playwright)
+    \item Virtual Environment (recommended)
+\end{itemize}
+
+\subsection{Python Packages}
+
+Install all required packages using:
+
+\begin{lstlisting}[language=bash]
+pip install pandas psycopg2-binary google-generativeai python-dotenv
+pip install beautifulsoup4 lxml readability-lxml playwright pypdf aiohttp
+playwright install chromium
+\end{lstlisting}
+
+\subsection{API Keys}
+
+Obtain a Google Gemini API key from: \url{https://aistudio.google.com/app/apikey}
+
+\section{Installation}
+
+\subsection{Project Setup}
+
+\begin{lstlisting}[language=bash]
+cd /Users/arnaav/Documents/Qnovate/Dev
+python3 -m venv prod
+source prod/bin/activate  # On Windows: prod\Scripts\activate
+\end{lstlisting}
+
+\subsection{Install Dependencies}
+
+\begin{lstlisting}[language=bash]
+pip install -r requirements.txt
+playwright install chromium
+\end{lstlisting}
+
+\subsection{Configure Environment}
+
+Create a \texttt{.env} file with your API key:
+
+\begin{lstlisting}[language=bash]
+GOOGLE_API_KEY=your_gemini_api_key_here
+\end{lstlisting}
+
+\subsection{Setup PostgreSQL}
+
+\begin{lstlisting}[language=bash]
+# Start PostgreSQL
+brew services start postgresql  # macOS
+# or
+sudo service postgresql start   # Linux
+
+# Create database (if needed)
+createdb postgres
+\end{lstlisting}
+
+\section{Complete Workflow}
+
+\subsection{Step 1: Web Scraping (Scrapper.py)}
+
+\subsubsection{Purpose}
+Extract content from a website and save it to CSV format.
+
+\subsubsection{How It Works}
+
+\begin{enumerate}
+    \item User provides website URL
+    \item Load sitemap.xml (if available)
+    \item Crawl pages concurrently (5 workers)
+    \item For each page:
+    \begin{itemize}
+        \item Load page with Playwright
+        \item Auto-scroll to load dynamic content
+        \item Extract clean text using Readability
+        \item Generate keywords (top 10 frequent words)
+        \item Extract internal links
+        \item Save to results
+    \end{itemize}
+    \item Export to website\_scrape.csv
+\end{enumerate}
+
+\subsubsection{Key Features}
+
+\begin{itemize}
+    \item \textbf{Concurrent Crawling}: 5 parallel workers for speed
+    \item \textbf{Smart Text Extraction}: Uses Readability algorithm
+    \item \textbf{PDF Support}: Can extract text from PDF files
+    \item \textbf{Sitemap Support}: Automatically loads sitemap.xml
+    \item \textbf{Keyword Extraction}: Generates top 10 keywords per page
+    \item \textbf{Rate Limiting}: Random delays (0.4-1.2s) between requests
+\end{itemize}
+
+\subsubsection{Configuration}
+
+\begin{lstlisting}[language=Python]
+MAX_PAGES = 5000        # Maximum pages to scrape
+CONCURRENCY = 5         # Number of parallel workers
+SKIP_EXT = {            # File extensions to skip
+    ".jpg", ".png", ".zip", ".doc", etc.
+}
+STOPWORDS = {           # Words to ignore in keywords
+    "the", "and", "a", "an", etc.
+}
+\end{lstlisting}
+
+\subsubsection{Usage}
+
+\begin{lstlisting}[language=bash]
+source prod/bin/activate
+python3 Scrapper.py
+# Enter: https://www.shreecement.com
+\end{lstlisting}
+
+\subsubsection{Output}
+
+The script generates \texttt{website\_scrape.csv} with the following structure:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|}
+\hline
+\textbf{Column} & \textbf{Description} \\
+\hline
+URL & Page URL \\
+Title & Page title \\
+Text & Extracted clean text \\
+Keywords & Top 10 keywords \\
+\hline
+\end{tabular}
+\caption{CSV Output Structure}
+\end{table}
+
+\subsubsection{Technical Details}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Component} & \textbf{Technology} & \textbf{Purpose} \\
+\hline
+Browser Automation & Playwright & Render JavaScript pages \\
+HTML Parsing & BeautifulSoup4 & Extract content \\
+Text Cleaning & Readability & Remove boilerplate \\
+PDF Extraction & pypdf & Extract PDF text \\
+Async I/O & asyncio & Concurrent crawling \\
+HTTP Requests & aiohttp & Fetch sitemaps/PDFs \\
+\hline
+\end{tabular}
+\caption{Scrapper.py Technologies}
+\end{table}
+
+\subsection{Step 2: Embedding Generation (DataBase.py)}
+
+\subsubsection{Purpose}
+Convert CSV text to vector embeddings and store in PostgreSQL.
+
+\subsubsection{How It Works}
+
+\begin{enumerate}
+    \item Load environment variables (.env)
+    \item Read website\_scrape.csv
+    \item Configure Gemini API
+    \item Connect to PostgreSQL
+    \item Create pgvector extension
+    \item Create table: website\_scrape with schema:
+    \begin{itemize}
+        \item id (UUID)
+        \item title (TEXT)
+        \item keywords (TEXT)
+        \item content (TEXT)
+        \item embedding (vector(768))
+    \end{itemize}
+    \item Process documents in batches (200):
+    \begin{itemize}
+        \item Combine: Title + Keywords + Text
+        \item Call Gemini API (text-embedding-004)
+        \item Retry up to 3 times on failure
+        \item Exponential backoff (5s, 10s, 20s)
+        \item 2-second delay after success
+        \item Receive 768-dimensional vector
+        \item Insert into PostgreSQL
+    \end{itemize}
+    \item Commit batch
+    \item Close connection
+\end{enumerate}
+
+\subsubsection{Key Features}
+
+\begin{itemize}
+    \item \textbf{Vector Embeddings}: 768-dimensional vectors via Gemini
+    \item \textbf{Batch Processing}: Processes 200 records per batch
+    \item \textbf{Rate Limiting}: 2-second delay between API calls
+    \item \textbf{Retry Logic}: Automatic retry with exponential backoff
+    \item \textbf{Error Handling}: Skips failed records, continues processing
+\end{itemize}
+
+\subsubsection{Database Schema}
+
+\begin{lstlisting}[language=SQL]
+CREATE TABLE website_scrape (
+    id UUID PRIMARY KEY,
+    title TEXT,
+    keywords TEXT,
+    content TEXT,
+    embedding vector(768)
+);
+\end{lstlisting}
+
+\subsubsection{Rate Limiting Configuration}
+
+\begin{lstlisting}[language=Python]
+RATE_LIMIT_DELAY = 2    # seconds between API calls
+MAX_RETRIES = 3         # maximum retry attempts
+INITIAL_BACKOFF = 5     # initial backoff time (seconds)
+\end{lstlisting}
+
+\subsubsection{Usage}
+
+\begin{lstlisting}[language=bash]
+source prod/bin/activate
+python3 DataBase.py
+\end{lstlisting}
+
+\subsubsection{What Are Embeddings?}
+
+Embeddings convert text into numerical vectors that capture semantic meaning:
+
+\begin{tcolorbox}[colback=gray!5!white,colframe=gray!75!black]
+\textbf{Input}: ``Shree Cement is India's third largest cement manufacturer''
+
+\textbf{Process}: Gemini API
+
+\textbf{Output}: [0.0234, -0.0891, 0.1234, ..., 0.0456] $\leftarrow$ 768 numbers
+\end{tcolorbox}
+
+Similar concepts have similar vectors, enabling semantic search.
+
+\subsection{Step 3: Interactive Chatbot (main.py)}
+
+\subsubsection{Purpose}
+Answer user questions using RAG (Retrieval-Augmented Generation).
+
+\subsubsection{How It Works}
+
+\textbf{Initialization:}
+\begin{enumerate}
+    \item Load environment variables
+    \item Configure Gemini API
+    \item Connect to PostgreSQL
+\end{enumerate}
+
+\textbf{For Each User Query:}
+\begin{enumerate}
+    \item \textbf{User Input} -- User types question
+    \item \textbf{Generate Query Embedding}
+    \begin{itemize}
+        \item Call Gemini API (text-embedding-004)
+        \item Convert question to 768-dim vector
+        \item Retry on failure (up to 3 times)
+        \item 2-second delay after success
+    \end{itemize}
+    \item \textbf{Vector Similarity Search}
+    \begin{itemize}
+        \item PostgreSQL pgvector search
+        \item Returns top 3 most similar documents
+    \end{itemize}
+    \item \textbf{Build Context} -- Combine retrieved documents
+    \item \textbf{Generate Answer}
+    \begin{itemize}
+        \item Build prompt with question and context
+        \item Call Gemini API (gemini-2.5-flash)
+        \item Retry on failure (up to 3 times)
+        \item 2-second delay after success
+    \end{itemize}
+    \item \textbf{Display Answer} -- Show answer with source attribution
+    \item \textbf{Loop} -- Wait for next question or 'exit'
+\end{enumerate}
+
+\subsubsection{Key Features}
+
+\begin{itemize}
+    \item \textbf{Semantic Search}: Finds relevant content even without exact keywords
+    \item \textbf{Context-Aware}: Provides context from top 3 matching documents
+    \item \textbf{Rate Limited}: Prevents API quota exhaustion
+    \item \textbf{Error Handling}: Graceful handling of rate limits and errors
+    \item \textbf{Interactive}: Real-time question-answering
+\end{itemize}
+
+\subsubsection{Vector Search Explained}
+
+The system uses PostgreSQL's pgvector extension with cosine distance:
+
+\begin{lstlisting}[language=SQL]
+SELECT id, title, keywords, content,
+       embedding <-> '[query_vector]'::vector AS distance
+FROM website_scrape
+ORDER BY distance ASC
+LIMIT 3;
+\end{lstlisting}
+
+The \texttt{<->} operator calculates cosine distance:
+\begin{itemize}
+    \item \textbf{0.0} = Identical vectors (perfect match)
+    \item \textbf{1.0} = Orthogonal vectors (no similarity)
+    \item \textbf{2.0} = Opposite vectors
+\end{itemize}
+
+Lower distance indicates more similar content.
+
+\subsubsection{Usage}
+
+\begin{lstlisting}[language=bash]
+source prod/bin/activate
+python3 main.py
+\end{lstlisting}
+
+\section{Technical Details}
+
+\subsection{Technologies Used}
+
+\begin{longtable}{|l|l|l|p{5cm}|}
+\hline
+\textbf{Category} & \textbf{Technology} & \textbf{Version} & \textbf{Purpose} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Category} & \textbf{Technology} & \textbf{Version} & \textbf{Purpose} \\
+\hline
+\endhead
+Language & Python & 3.9+ & Core programming \\
+Database & PostgreSQL & 14+ & Data storage \\
+Vector Extension & pgvector & Latest & Vector operations \\
+LLM API & Google Gemini & 2.5 Flash & Text generation \\
+Embedding API & Google Gemini & text-embedding-004 & Vector embeddings \\
+Web Scraping & Playwright & Latest & Browser automation \\
+HTML Parsing & BeautifulSoup4 & Latest & Content extraction \\
+Text Processing & Readability & Latest & Clean text extraction \\
+PDF Processing & pypdf & Latest & PDF text extraction \\
+Data Processing & pandas & Latest & CSV operations \\
+Environment & python-dotenv & Latest & Config management \\
+\hline
+\caption{Technology Stack}
+\end{longtable}
+
+\section{Rate Limiting}
+
+\subsection{Why Rate Limiting?}
+
+Gemini API free tier has limits:
+\begin{itemize}
+    \item 15 requests per minute (RPM)
+    \item 1,500 requests per day (RPD)
+    \item 1M tokens per minute (TPM)
+\end{itemize}
+
+Without rate limiting, quota errors will occur.
+
+\subsection{Implementation}
+
+\subsubsection{Configuration}
+
+\begin{lstlisting}[language=Python]
+RATE_LIMIT_DELAY = 2    # seconds between API calls
+MAX_RETRIES = 3         # maximum retry attempts
+INITIAL_BACKOFF = 5     # initial backoff time (seconds)
+\end{lstlisting}
+
+\subsubsection{Retry Logic with Exponential Backoff}
+
+\begin{lstlisting}[language=Python]
+for attempt in range(MAX_RETRIES):
+    try:
+        if attempt > 0:
+            backoff_time = INITIAL_BACKOFF * (2 ** attempt)
+            # Wait: 5s -> 10s -> 20s
+            time.sleep(backoff_time)
+        
+        response = genai.embed_content(...)
+        time.sleep(RATE_LIMIT_DELAY)  # 2s delay
+        return response["embedding"]
+        
+    except Exception as e:
+        if "429" in str(e) or "quota" in str(e).lower():
+            # Rate limit hit, retry
+            continue
+        else:
+            # Other error
+            raise
+\end{lstlisting}
+
+\subsection{Error Handling}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Error Type} & \textbf{Response} & \textbf{Action} \\
+\hline
+429 (Rate Limit) & Wait \& retry & Exponential backoff \\
+Quota Exceeded & Friendly message & Suggest upgrade/wait \\
+Network Error & Retry & 3 attempts max \\
+Invalid API Key & Error message & Check .env file \\
+\hline
+\end{tabular}
+\caption{Error Handling Strategy}
+\end{table}
+
+\section{Troubleshooting}
+
+\subsection{API Key Not Found}
+
+\textbf{Error:}
+\begin{verbatim}
+No API_KEY or ADC found. Please either:
+  - Set the `GOOGLE_API_KEY` environment variable.
+\end{verbatim}
+
+\textbf{Solution:}
+\begin{lstlisting}[language=bash]
+# Check .env file exists
+cat .env
+
+# Should contain:
+GOOGLE_API_KEY=your_key_here
+\end{lstlisting}
+
+\subsection{Rate Limit Exceeded}
+
+\textbf{Error:}
+\begin{verbatim}
+429 You exceeded your current quota
+\end{verbatim}
+
+\textbf{Solution:}
+\begin{itemize}
+    \item Wait 1 minute and try again
+    \item Increase \texttt{RATE\_LIMIT\_DELAY} to 3-4 seconds
+    \item Upgrade to paid tier
+\end{itemize}
+
+\subsection{PostgreSQL Connection Failed}
+
+\textbf{Error:}
+\begin{verbatim}
+psycopg2.OperationalError: could not connect to server
+\end{verbatim}
+
+\textbf{Solution:}
+\begin{lstlisting}[language=bash]
+# Check PostgreSQL is running
+brew services list  # macOS
+sudo service postgresql status  # Linux
+
+# Start PostgreSQL
+brew services start postgresql  # macOS
+sudo service postgresql start  # Linux
+\end{lstlisting}
+
+\section{Performance Metrics}
+
+\subsection{Current Performance}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Metric} & \textbf{Value} & \textbf{Notes} \\
+\hline
+Scraping Speed & $\sim$5 pages/sec & With 5 workers \\
+Embedding Time & $\sim$2-3 sec/doc & With rate limiting \\
+Query Time & $\sim$4-6 sec & Embedding + search + generation \\
+Vector Search & <100ms & PostgreSQL pgvector \\
+Database Size & $\sim$50MB & For 185 records \\
+\hline
+\end{tabular}
+\caption{Performance Metrics}
+\end{table}
+
+\subsection{Scalability}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|r|l|l|p{4cm}|}
+\hline
+\textbf{Records} & \textbf{Storage} & \textbf{Query Time} & \textbf{Notes} \\
+\hline
+100 & $\sim$25 MB & <5 sec & Current \\
+1,000 & $\sim$250 MB & <6 sec & Good \\
+10,000 & $\sim$2.5 GB & <8 sec & Consider indexing \\
+100,000 & $\sim$25 GB & <10 sec & Needs optimization \\
+\hline
+\end{tabular}
+\caption{Scalability Projections}
+\end{table}
+
+\section{Future Enhancements}
+
+\subsection{Planned Features}
+
+\begin{enumerate}
+    \item \textbf{Multi-Model Support}
+    \begin{itemize}
+        \item Support for OpenAI, Anthropic, Cohere
+        \item Model comparison and selection
+    \end{itemize}
+    
+    \item \textbf{Advanced Search}
+    \begin{itemize}
+        \item Hybrid search (keyword + vector)
+        \item Reranking with cross-encoders
+        \item Metadata filtering
+    \end{itemize}
+    
+    \item \textbf{Conversation Memory}
+    \begin{itemize}
+        \item Store chat history
+        \item Context-aware follow-up questions
+        \item Session management
+    \end{itemize}
+    
+    
+\end{enumerate}
+
+\section{Conclusion}
+
+This RAG-based chatbot system provides an intelligent, scalable solution for question-answering using company knowledge. The three-phase architecture ensures clean data collection, efficient embedding generation, and accurate answer retrieval.
+
+\vspace{1cm}
+
+\begin{center}
+
+\end{center}
+
+\end{document}

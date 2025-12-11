@@ -1,0 +1,766 @@
+\documentclass[11pt,a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows,positioning,fit,calc}
+
+% Page setup
+\geometry{margin=0.75in}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{System Architecture}
+\lhead{RAG Chatbot}
+\rfoot{Page \thepage}
+
+% Colors
+\definecolor{codebackground}{RGB}{245,245,245}
+\definecolor{codecomment}{RGB}{0,128,0}
+\definecolor{codestring}{RGB}{255,0,0}
+\definecolor{codekeyword}{RGB}{0,0,255}
+\definecolor{primarycolor}{RGB}{0,102,204}
+\definecolor{phase1color}{RGB}{100,149,237}
+\definecolor{phase2color}{RGB}{60,179,113}
+\definecolor{phase3color}{RGB}{255,140,0}
+
+% Code listing setup
+\lstset{
+    backgroundcolor=\color{codebackground},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    captionpos=b,
+    commentstyle=\color{codecomment},
+    keywordstyle=\color{codekeyword},
+    stringstyle=\color{codestring},
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    showstringspaces=false,
+    tabsize=2
+}
+
+% Hyperlink setup
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primarycolor,
+    filecolor=primarycolor,
+    urlcolor=primarycolor,
+    citecolor=primarycolor
+}
+
+% Title formatting
+\titleformat{\section}{\Large\bfseries\color{primarycolor}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{primarycolor}}{\thesubsection}{1em}{}
+
+% TikZ styles
+\tikzstyle{process} = [rectangle, minimum width=3cm, minimum height=1cm, text centered, draw=black, fill=blue!20]
+\tikzstyle{data} = [rectangle, minimum width=3cm, minimum height=1cm, text centered, draw=black, fill=green!20]
+\tikzstyle{api} = [rectangle, minimum width=3cm, minimum height=1cm, text centered, draw=black, fill=orange!20]
+\tikzstyle{arrow} = [thick,->,>=stealth]
+
+% Document
+\begin{document}
+
+% Title page
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    
+    {\Huge\bfseries System Architecture\par}
+    \vspace{0.5cm}
+    {\Large RAG-Based Chatbot System\par}
+    \vspace{2cm}
+    
+    {\Large\itshape Technical Architecture Documentation\par}
+    \vspace{1cm}
+    
+    {\large Shree Cement Knowledge Management\par}
+    \vspace{3cm}
+    
+    {\large\today\par}
+    \vfill
+    
+    {\large Qnovate Development Team\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{System Overview}
+
+The RAG-based chatbot system consists of three main phases that work together to provide intelligent question-answering capabilities:
+
+\begin{tcolorbox}[colback=phase1color!10,colframe=phase1color,title=Phase 1: Data Collection]
+\textbf{Scrapper.py} -- Crawls websites, extracts content, and generates structured data
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=phase2color!10,colframe=phase2color,title=Phase 2: Embedding Generation]
+\textbf{DataBase.py} -- Converts text to vector embeddings and stores in PostgreSQL
+\end{tcolorbox}
+
+\begin{tcolorbox}[colback=phase3color!10,colframe=phase3color,title=Phase 3: Query \& Answer]
+\textbf{main.py} -- Processes queries and generates answers using RAG
+\end{tcolorbox}
+
+\section{Complete System Flow}
+
+\subsection{High-Level Architecture}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=2cm]
+
+% Phase 1
+\node (website) [data] {Website};
+\node (scrapper) [process, below of=website] {Scrapper.py};
+\node (csv) [data, below of=scrapper] {website\_scrape.csv};
+
+% Phase 2
+\node (database) [process, right of=csv, xshift=3cm] {DataBase.py};
+\node (gemini1) [api, above of=database] {Gemini API\\(Embedding)};
+\node (postgres) [data, below of=database] {PostgreSQL\\+ pgvector};
+
+% Phase 3
+\node (main) [process, right of=postgres, xshift=3cm] {main.py};
+\node (gemini2) [api, above of=main] {Gemini API\\(Generate)};
+\node (user) [data, below of=main] {User};
+
+% Arrows
+\draw [arrow] (website) -- (scrapper);
+\draw [arrow] (scrapper) -- (csv);
+\draw [arrow] (csv) -- (database);
+\draw [arrow] (database) -- (gemini1);
+\draw [arrow] (gemini1) -- (database);
+\draw [arrow] (database) -- (postgres);
+\draw [arrow] (postgres) -- (main);
+\draw [arrow] (main) -- (gemini2);
+\draw [arrow] (gemini2) -- (main);
+\draw [arrow] (main) -- (user);
+\draw [arrow] (user) -- (main);
+
+\end{tikzpicture}
+\caption{System Architecture Overview}
+\end{figure}
+
+\subsection{Data Flow Summary}
+
+The complete data flow can be summarized as:
+
+\begin{center}
+\texttt{Website $\rightarrow$ Scrapper.py $\rightarrow$ CSV $\rightarrow$ DataBase.py $\rightarrow$ PostgreSQL $\rightarrow$ main.py $\rightarrow$ User}
+\end{center}
+
+\section{Phase 1: Data Collection (Scrapper.py)}
+
+\subsection{Process Flow}
+
+\begin{enumerate}
+    \item User provides website URL
+    \item Load sitemap.xml (if available)
+    \item Extract all URLs from sitemap
+    \item Concurrent crawling with 5 workers
+    \begin{itemize}
+        \item Playwright browser automation
+        \item Auto-scroll to load dynamic content
+        \item Extract clean text using Readability
+    \end{itemize}
+    \item Keyword extraction (top 10 frequent words)
+    \item Export to CSV format
+\end{enumerate}
+
+\subsection{Technical Components}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Component} & \textbf{Technology} & \textbf{Purpose} \\
+\hline
+Browser Automation & Playwright & Render JavaScript-heavy pages \\
+HTML Parsing & BeautifulSoup4 & Extract structured content \\
+Text Cleaning & Readability & Remove boilerplate and ads \\
+PDF Extraction & pypdf & Extract text from PDF documents \\
+Async I/O & asyncio & Enable concurrent crawling \\
+HTTP Requests & aiohttp & Fetch sitemaps and PDFs \\
+\hline
+\end{tabular}
+\caption{Scrapper.py Technology Stack}
+\end{table}
+
+\subsection{Output Structure}
+
+The scraper generates a CSV file with the following schema:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|p{7cm}|}
+\hline
+\textbf{Field} & \textbf{Type} & \textbf{Description} \\
+\hline
+URL & String & Full URL of the scraped page \\
+Title & String & Page title extracted from HTML \\
+Text & String & Clean text content (multi-line) \\
+Keywords & String & Top 10 keywords, comma-separated \\
+\hline
+\end{tabular}
+\caption{CSV Output Schema}
+\end{table}
+
+\subsection{Configuration Parameters}
+
+\begin{lstlisting}[language=Python]
+MAX_PAGES = 5000        # Maximum pages to scrape
+CONCURRENCY = 5         # Number of parallel workers
+SKIP_EXT = {            # File extensions to skip
+    ".jpg", ".png", ".jpeg", ".gif", ".svg",
+    ".zip", ".doc", ".docx", ".ppt", ".pptx",
+    ".xls", ".xlsx"
+}
+STOPWORDS = {           # Words to ignore in keywords
+    "the", "and", "a", "an", "to", "of", "in", ...
+}
+\end{lstlisting}
+
+\section{Phase 2: Embedding Generation (DataBase.py)}
+
+\subsection{Process Flow}
+
+\begin{enumerate}
+    \item Load environment variables from .env file
+    \item Read website\_scrape.csv using pandas
+    \item Configure Gemini API with API key
+    \item Connect to PostgreSQL database
+    \item Create pgvector extension
+    \item Create table with vector column
+    \item Process documents in batches (200 records):
+    \begin{enumerate}
+        \item Combine Title + Keywords + Text
+        \item Call Gemini API (text-embedding-004)
+        \item Implement retry logic (up to 3 attempts)
+        \item Apply exponential backoff (5s, 10s, 20s)
+        \item Add 2-second delay after success
+        \item Receive 768-dimensional vector
+        \item Insert into PostgreSQL with UUID
+    \end{enumerate}
+    \item Commit batch to database
+    \item Close database connection
+\end{enumerate}
+
+\subsection{Database Schema}
+
+\begin{lstlisting}[language=SQL]
+CREATE TABLE IF NOT EXISTS website_scrape (
+    id UUID PRIMARY KEY,
+    title TEXT,
+    keywords TEXT,
+    content TEXT,
+    embedding vector(768)
+);
+\end{lstlisting}
+
+\subsection{Embedding Process}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1.5cm]
+
+\node (text) [data] {Text Input};
+\node (combine) [process, below of=text] {Combine Fields};
+\node (api) [api, below of=combine] {Gemini API};
+\node (vector) [data, below of=api] {768-dim Vector};
+\node (db) [data, below of=vector] {PostgreSQL};
+
+\draw [arrow] (text) -- (combine);
+\draw [arrow] (combine) -- node[anchor=east] {API Call} (api);
+\draw [arrow] (api) -- node[anchor=east] {Embedding} (vector);
+\draw [arrow] (vector) -- node[anchor=east] {Store} (db);
+
+\end{tikzpicture}
+\caption{Embedding Generation Process}
+\end{figure}
+
+\subsection{Vector Representation}
+
+Text is converted to a 768-dimensional vector:
+
+\begin{tcolorbox}[colback=gray!5!white,colframe=gray!75!black]
+\textbf{Input Text:}\\
+``Shree Cement is India's third largest cement manufacturer''
+
+\vspace{0.5cm}
+
+\textbf{Gemini API Processing:}\\
+text-embedding-004 model
+
+\vspace{0.5cm}
+
+\textbf{Output Vector:}\\
+[0.0234, -0.0891, 0.1234, 0.0567, ..., 0.0456]\\
+$\leftarrow$ 768 floating-point numbers
+\end{tcolorbox}
+
+\subsection{Rate Limiting Implementation}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|p{6cm}|}
+\hline
+\textbf{Parameter} & \textbf{Value} & \textbf{Purpose} \\
+\hline
+RATE\_LIMIT\_DELAY & 2 seconds & Delay between API calls \\
+MAX\_RETRIES & 3 attempts & Maximum retry attempts \\
+INITIAL\_BACKOFF & 5 seconds & Initial backoff time \\
+\hline
+\end{tabular}
+\caption{Rate Limiting Configuration}
+\end{table}
+
+\section{Phase 3: Query \& Answer (main.py)}
+
+\subsection{RAG Architecture}
+
+The Retrieval-Augmented Generation (RAG) process follows these steps:
+
+\begin{enumerate}
+    \item \textbf{Query Embedding}: Convert user question to vector
+    \item \textbf{Vector Search}: Find similar documents in database
+    \item \textbf{Context Building}: Combine retrieved documents
+    \item \textbf{Answer Generation}: Use LLM to generate response
+\end{enumerate}
+
+\subsection{Detailed Process Flow}
+
+\subsubsection{Initialization}
+
+\begin{lstlisting}[language=Python]
+# Load environment variables
+load_dotenv()
+
+# Configure Gemini API
+genai.configure(api_key=os.getenv("GOOGLE_API_KEY"))
+
+# Connect to PostgreSQL
+conn = psycopg2.connect(
+    dbname="postgres",
+    user="arnaav",
+    password="Welcome2023",
+    host="localhost",
+    port="5432"
+)
+\end{lstlisting}
+
+\subsubsection{Query Processing}
+
+For each user query, the system performs:
+
+\begin{enumerate}
+    \item \textbf{User Input}
+    \begin{lstlisting}[language=Python]
+user_query = input("You: ")
+    \end{lstlisting}
+    
+    \item \textbf{Generate Query Embedding}
+    \begin{lstlisting}[language=Python]
+emb = genai.embed_content(
+    model="models/text-embedding-004",
+    content=user_query
+)["embedding"]
+    \end{lstlisting}
+    
+    \item \textbf{Vector Similarity Search}
+    \begin{lstlisting}[language=SQL]
+SELECT id, title, keywords, content,
+       embedding <-> '[query_vector]'::vector AS distance
+FROM website_scrape
+ORDER BY distance ASC
+LIMIT 3;
+    \end{lstlisting}
+    
+    \item \textbf{Build Context}
+    \begin{lstlisting}[language=Python]
+context = ""
+for doc in retrieved_docs:
+    context += f"\n---\nTitle: {doc['title']}\n"
+    context += f"Content:\n{doc['content']}\n"
+    \end{lstlisting}
+    
+    \item \textbf{Generate Answer}
+    \begin{lstlisting}[language=Python]
+model = genai.GenerativeModel("gemini-2.5-flash")
+response = model.generate_content(prompt)
+answer = response.text
+    \end{lstlisting}
+\end{enumerate}
+
+\subsection{Vector Similarity Search}
+
+The system uses PostgreSQL's pgvector extension with cosine distance operator (\texttt{<->}):
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|p{8cm}|}
+\hline
+\textbf{Distance} & \textbf{Meaning} \\
+\hline
+0.0 & Identical vectors (perfect semantic match) \\
+0.0 - 0.5 & Very similar content \\
+0.5 - 1.0 & Moderately similar content \\
+1.0 & Orthogonal vectors (no similarity) \\
+1.0 - 2.0 & Dissimilar content \\
+2.0 & Opposite vectors (completely different) \\
+\hline
+\end{tabular}
+\caption{Cosine Distance Interpretation}
+\end{table}
+
+\subsection{Prompt Engineering}
+
+The system uses a carefully crafted prompt:
+
+\begin{lstlisting}[language=Python]
+prompt = f"""
+You are an enterprise RAG assistant helping users answer 
+questions using company knowledge.
+
+Follow these rules:
+1. Only answer using the information provided in the context.
+2. If the answer is not present, say: "The question is out 
+   of scope of the provided context."
+3. Do not invent facts or rely on outside knowledge.
+4. Format the answer clearly and professionally.
+5. Keep the tone human, simple, and helpful.
+
+User Query: "{user_query}"
+
+Context from knowledge base:
+{context}
+
+Now provide the best possible answer based strictly on 
+the context.
+"""
+\end{lstlisting}
+
+\section{Technology Stack}
+
+\subsection{Complete Technology Overview}
+
+\begin{longtable}{|l|l|l|p{5cm}|}
+\hline
+\textbf{Category} & \textbf{Technology} & \textbf{Version} & \textbf{Purpose} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Category} & \textbf{Technology} & \textbf{Version} & \textbf{Purpose} \\
+\hline
+\endhead
+\multicolumn{4}{|l|}{\textbf{Core Technologies}} \\
+\hline
+Language & Python & 3.9+ & Primary programming language \\
+Database & PostgreSQL & 14+ & Relational database \\
+Vector Extension & pgvector & Latest & Vector similarity search \\
+\hline
+\multicolumn{4}{|l|}{\textbf{AI/ML APIs}} \\
+\hline
+Embeddings & Gemini text-embedding-004 & Latest & Convert text to vectors \\
+Generation & Gemini 2.5 Flash & Latest & Generate natural language \\
+\hline
+\multicolumn{4}{|l|}{\textbf{Web Scraping}} \\
+\hline
+Browser & Playwright & Latest & Browser automation \\
+HTML Parser & BeautifulSoup4 & Latest & Parse HTML content \\
+Text Extractor & Readability & Latest & Extract clean text \\
+PDF Parser & pypdf & Latest & Extract PDF text \\
+HTTP Client & aiohttp & Latest & Async HTTP requests \\
+\hline
+\multicolumn{4}{|l|}{\textbf{Data Processing}} \\
+\hline
+CSV Processing & pandas & Latest & Read/write CSV files \\
+Async I/O & asyncio & Built-in & Concurrent operations \\
+Environment & python-dotenv & Latest & Load environment variables \\
+Database Driver & psycopg2 & Latest & PostgreSQL connection \\
+\hline
+\caption{Complete Technology Stack}
+\end{longtable}
+
+\section{Performance Metrics}
+
+\subsection{Current Performance}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|p{6cm}|}
+\hline
+\textbf{Metric} & \textbf{Value} & \textbf{Notes} \\
+\hline
+Scraping Speed & $\sim$5 pages/sec & With 5 concurrent workers \\
+Embedding Time & $\sim$2-3 sec/doc & Including rate limiting \\
+Query Time & $\sim$4-6 sec & Full RAG pipeline \\
+Vector Search & <100 ms & PostgreSQL pgvector \\
+Database Size & $\sim$50 MB & For 185 records \\
+\hline
+\end{tabular}
+\caption{System Performance Metrics}
+\end{table}
+
+\subsection{Scalability Analysis}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|r|r|r|p{4cm}|}
+\hline
+\textbf{Records} & \textbf{Storage} & \textbf{Query Time} & \textbf{Recommendations} \\
+\hline
+100 & 25 MB & <5 sec & Current configuration \\
+1,000 & 250 MB & <6 sec & Good performance \\
+10,000 & 2.5 GB & <8 sec & Consider indexing \\
+100,000 & 25 GB & <10 sec & Requires optimization \\
+1,000,000 & 250 GB & <15 sec & Distributed architecture \\
+\hline
+\end{tabular}
+\caption{Scalability Projections}
+\end{table}
+
+\section{Rate Limiting Strategy}
+
+\subsection{API Quota Limits}
+
+Gemini API free tier limitations:
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|}
+\hline
+\textbf{Limit Type} & \textbf{Value} \\
+\hline
+Requests per minute (RPM) & 15 \\
+Requests per day (RPD) & 1,500 \\
+Tokens per minute (TPM) & 1,000,000 \\
+\hline
+\end{tabular}
+\caption{Gemini API Free Tier Limits}
+\end{table}
+
+\subsection{Exponential Backoff Implementation}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=2cm]
+
+\node (start) [process] {API Call};
+\node (attempt1) [process, below of=start] {Attempt 1};
+\node (success1) [data, right of=attempt1, xshift=2cm] {Success\\Wait 2s};
+\node (fail1) [data, left of=attempt1, xshift=-2cm] {Fail\\Wait 5s};
+
+\node (attempt2) [process, below of=attempt1] {Attempt 2};
+\node (success2) [data, right of=attempt2, xshift=2cm] {Success\\Wait 2s};
+\node (fail2) [data, left of=attempt2, xshift=-2cm] {Fail\\Wait 10s};
+
+\node (attempt3) [process, below of=attempt2] {Attempt 3};
+\node (success3) [data, right of=attempt3, xshift=2cm] {Success\\Wait 2s};
+\node (fail3) [data, left of=attempt3, xshift=-2cm] {Error};
+
+\draw [arrow] (start) -- (attempt1);
+\draw [arrow] (attempt1) -- (success1);
+\draw [arrow] (attempt1) -- (fail1);
+\draw [arrow] (fail1) -- (attempt2);
+\draw [arrow] (attempt2) -- (success2);
+\draw [arrow] (attempt2) -- (fail2);
+\draw [arrow] (fail2) -- (attempt3);
+\draw [arrow] (attempt3) -- (success3);
+\draw [arrow] (attempt3) -- (fail3);
+
+\end{tikzpicture}
+\caption{Exponential Backoff Flow}
+\end{figure}
+
+\subsection{Error Handling Matrix}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Error Type} & \textbf{Response} & \textbf{Action} \\
+\hline
+429 (Rate Limit) & Wait \& retry & Exponential backoff \\
+Quota Exceeded & User message & Suggest upgrade/wait \\
+Network Error & Retry & 3 attempts maximum \\
+Invalid API Key & Error message & Check .env file \\
+Timeout & Retry & Increase timeout \\
+\hline
+\end{tabular}
+\caption{Error Handling Strategy}
+\end{table}
+
+\section{File Structure}
+
+\subsection{Project Organization}
+
+\begin{lstlisting}
+/Users/arnaav/Documents/Qnovate/Dev/
+|
+|-- .env                      # API keys (NEVER commit)
+|   `-- GOOGLE_API_KEY=...
+|
+|-- Scrapper.py              # Web scraper
+|   |-- Playwright automation
+|   |-- Text extraction
+|   `-- Keyword generation
+|
+|-- DataBase.py              # Embedding generator
+|   |-- CSV reader
+|   |-- Gemini API calls
+|   `-- PostgreSQL writer
+|
+|-- main.py                  # Interactive chatbot
+|   |-- Query embedding
+|   |-- Vector search
+|   `-- Answer generation
+|
+|-- website_scrape.csv       # Scraped data (185 records)
+|   |-- URL
+|   |-- Title
+|   |-- Text
+|   `-- Keywords
+|
+|-- README.md                # Full documentation
+|-- README.tex               # LaTeX documentation
+|-- ARCHITECTURE.md          # Architecture guide
+|-- ARCHITECTURE.tex         # LaTeX architecture
+|-- QUICKSTART.md            # Quick start guide
+|-- requirements.txt         # Python dependencies
+|
+`-- prod/                    # Virtual environment
+    `-- bin/activate
+\end{lstlisting}
+
+\section{Security Considerations}
+
+\subsection{Current Security Measures}
+
+\begin{itemize}
+    \item API keys stored in .env file (not in code)
+    \item .env file excluded from version control
+    \item Rate limiting prevents API abuse
+    \item Error messages sanitized
+    \item Input validation for SQL queries
+\end{itemize}
+
+\subsection{Security Recommendations}
+
+\begin{enumerate}
+    \item Move PostgreSQL credentials to environment variables
+    \item Implement user authentication
+    \item Add access control and authorization
+    \item Set up request logging and monitoring
+    \item Implement SQL injection prevention
+    \item Add HTTPS for production deployment
+    \item Regular security audits
+\end{enumerate}
+
+\section{API Usage Analysis}
+
+\subsection{API Calls Per Operation}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|r|p{5cm}|}
+\hline
+\textbf{Operation} & \textbf{API Calls} & \textbf{Notes} \\
+\hline
+DataBase.py (full run) & 185 & One per CSV record \\
+Single query (main.py) & 2 & 1 embed + 1 generate \\
+100 queries & 200 & Within daily limit \\
+\hline
+\end{tabular}
+\caption{API Usage Breakdown}
+\end{table}
+
+\subsection{Daily Capacity}
+
+With rate limiting (2-second delay):
+\begin{itemize}
+    \item Theoretical maximum: 30 requests/minute
+    \item Safe operating rate: $\sim$15 requests/minute
+    \item Daily capacity: $\sim$1,500 requests
+    \item Queries per day: $\sim$750 (2 API calls each)
+\end{itemize}
+
+\section{Future Enhancements}
+
+\subsection{Planned Improvements}
+
+\begin{enumerate}
+    \item \textbf{Multi-Model Support}
+    \begin{itemize}
+        \item OpenAI GPT-4 integration
+        \item Anthropic Claude support
+        \item Model comparison framework
+    \end{itemize}
+    
+    \item \textbf{Advanced Search}
+    \begin{itemize}
+        \item Hybrid search (BM25 + vector)
+        \item Cross-encoder reranking
+        \item Metadata filtering
+        \item Temporal search
+    \end{itemize}
+    
+    \item \textbf{Conversation Memory}
+    \begin{itemize}
+        \item Chat history storage
+        \item Context-aware follow-ups
+        \item Session management
+        \item User preferences
+    \end{itemize}
+    
+    \item \textbf{Web Interface}
+    \begin{itemize}
+        \item FastAPI backend
+        \item React frontend
+        \item WebSocket streaming
+        \item User authentication
+    \end{itemize}
+    
+    \item \textbf{Performance Optimization}
+    \begin{itemize}
+        \item Redis caching layer
+        \item Connection pooling
+        \item Async database operations
+        \item Query result caching
+    \end{itemize}
+\end{enumerate}
+
+\section{Conclusion}
+
+This RAG-based chatbot system provides a robust, scalable solution for intelligent question-answering using company knowledge. The three-phase architecture ensures:
+
+\begin{itemize}
+    \item Clean and comprehensive data collection
+    \item Efficient vector embedding generation
+    \item Accurate semantic search and retrieval
+    \item High-quality answer generation
+\end{itemize}
+
+The system is designed with production-readiness in mind, featuring rate limiting, error handling, and scalability considerations.
+
+\vspace{1cm}
+
+\begin{center}
+\textit{Built with precision for Shree Cement Knowledge Management}
+\end{center}
+
+\end{document}

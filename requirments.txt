@@ -1,0 +1,10 @@
+pandas
+numpy
+psycopg2-binary
+beautifulsoup4
+playwright
+readability-lxml
+requests
+python-dotenv
+fastapi
+uvicorn
